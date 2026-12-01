@@ -99,7 +99,7 @@ public class ClickGUI extends Screen {
         if (st.x < 0) st.x = (width - PANEL_W) / 2;
         if (st.y < 0) st.y = START_Y;
         int boxX = st.x;
-        drawCategoryTabs(ctx, mx, my, boxX, 27);
+        drawCategoryTabs(ctx, mx, my, boxX, st.y - TAB_H - 1);
         drawPanel(ctx, mx, my, dt, activeCategory, st,
                   mm.getModules(activeCategory), activeCategory.ordinal());
 
@@ -341,7 +341,8 @@ public class ClickGUI extends Screen {
         // Category tabs
         int boxX = panels.get(activeCategory).x;
         int tabW = PANEL_W / Category.values().length;
-        if (my >= 27 && my < 27 + TAB_H && mx >= boxX && mx < boxX + PANEL_W) {
+        int tabsY = st.y - TAB_H - 1;
+        if (my >= tabsY && my < tabsY + TAB_H && mx >= boxX && mx < boxX + PANEL_W) {
             int tab = Math.min(Category.values().length - 1, (int)(mx - boxX) / tabW);
             activeCategory = Category.values()[tab];
             scrollOffset = 0;
