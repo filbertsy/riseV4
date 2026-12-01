@@ -1,0 +1,28 @@
+{
+  "required": true,
+  "package": "client.podium.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ClientPlayerEntityMixin",
+    "ClientPlayerInteractionManagerMixin",
+    "ClientPlayNetworkHandlerMixin",
+    "ClientConnectionMixin",
+    "ClientCommonNetworkHandlerMixin",
+    "GameRendererMixin",
+    "EntityRendererMixin",
+    "AbstractBlockMixin",
+    "BackgroundRendererMixin",
+    "MinecraftClientMixin",
+    "KeyboardMixin",
+    "MouseMixin",
+    "ChatScreenMixin",
+    "PlayerEntityReachMixin",
+    "EntityMixin",
+    "WorldRendererMixin",
+    "WorldTimeMixin",
+    "LivingEntityRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
