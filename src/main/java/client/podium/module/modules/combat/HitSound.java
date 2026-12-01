@@ -28,7 +28,7 @@ public class HitSound extends Module {
         if (mc.player == null || mc.world == null) return;
         net.minecraft.sound.SoundEvent snd = switch (sound.getValue()) {
             case ORB    -> SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP;
-            case ORBS   -> SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP.value();
+            case ORBS   -> SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP;
             case NOTE   -> SoundEvents.BLOCK_NOTE_BLOCK_HARP.value();
             case ANVIL  -> SoundEvents.BLOCK_ANVIL_LAND;
         };
