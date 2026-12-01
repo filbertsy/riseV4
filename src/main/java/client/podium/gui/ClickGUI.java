@@ -12,20 +12,21 @@ import net.minecraft.text.Text;
 import java.util.*;
 
 public class ClickGUI extends Screen {
-    private static final int BG = 0xFF090D16;
-    private static final int BAR = 0xFF0D111B;
-    private static final int SIDEBAR = 0xFF0B101A;
-    private static final int ROW_BG = 0xFF111722;
-    private static final int ROW_HOVER = 0xFF172131;
-    private static final int BLUE = 0xFF244D78;
-    private static final int WHITE = 0xFFE6EAF0;
-    private static final int MUTED = 0xFF777F8D;
-    private static final int DIM = 0xFF465160;
+    private static final int BG = 0xE6090D16;
+    private static final int WINDOW = 0xFF0D111A;
+    private static final int TITLE = 0xFF111722;
+    private static final int SIDEBAR = 0xFF0B1019;
+    private static final int CARD = 0xFF151C27;
+    private static final int CARD_HOVER = 0xFF1A2431;
+    private static final int ACCENT = 0xFF31577C;
+    private static final int TEXT = 0xFFE5E9EF;
+    private static final int MUTED = 0xFF8993A2;
+    private static final int BORDER = 0xFF202A37;
 
-    private static final int TITLE_H = 28;
-    private static final int TOOLBAR_H = 76;
-    private static final int SIDE_W = 198;
-    private static final int ROW_HEIGHT = 98;
+    private static final int TITLE_H = 30;
+    private static final int TOOLBAR_H = 54;
+    private static final int SIDE_W = 142;
+    private static final int ROW_H = 58;
 
     public static final class PanelState {
         public int x;
@@ -33,10 +34,7 @@ public class ClickGUI extends Screen {
     }
 
     private final Map<Category, PanelState> panels = new EnumMap<>(Category.class);
-
-    public Map<Category, PanelState> getPanels() {
-        return panels;
-    }
+    public Map<Category, PanelState> getPanels() { return panels; }
 
     private Category activeCategory;
     private boolean favoritesSelected = true;
@@ -46,8 +44,9 @@ public class ClickGUI extends Screen {
     private String search = "";
     private boolean searchFocused;
     private int scrollOffset;
-    private NumberSetting draggingSlider;
-    private int sliderX, sliderWidth;
+
+    private int panelX, panelY, panelW, panelH;
+    private int listX, listY, listW, listH;
 
     public ClickGUI() {
         super(Text.literal("RXINV4"));
@@ -58,9 +57,23 @@ public class ClickGUI extends Screen {
     @Override public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {}
     @Override public boolean shouldPause() { return false; }
 
+    private void calculateBounds() {
+        panelW = Math.min(860, Math.max(420, width - 24));
+        panelH = Math.min(560, Math.max(300, height - 24));
+        panelX = (width - panelW) / 2;
+        panelY = (height - panelH) / 2;
+        listX = panelX + SIDE_W + 18;
+        listY = panelY + TITLE_H + TOOLBAR_H + 38;
+        listW = panelW - SIDE_W - 36;
+        listH = panelY + panelH - 18 - listY;
+    }
+
     @Override
     public void render(DrawContext ctx, int mx, int my, float delta) {
+        calculateBounds();
         ctx.fill(0, 0, width, height, BG);
+        ctx.fill(panelX - 1, panelY - 1, panelX + panelW + 1, panelY + panelH + 1, BORDER);
+        ctx.fill(panelX, panelY, panelX + panelW, panelY + panelH, WINDOW);
         drawTitleBar(ctx);
         drawToolbar(ctx, mx, my);
         drawSidebar(ctx, mx, my);
@@ -69,67 +82,69 @@ public class ClickGUI extends Screen {
     }
 
     private void drawTitleBar(DrawContext ctx) {
-        ctx.fill(0, 0, width, TITLE_H, BAR);
-        ctx.fill(0, TITLE_H - 1, width, TITLE_H, 0xFF1A2230);
-        ctx.drawTextWithShadow(textRenderer, "RXINV4", 12, 9, WHITE);
-        ctx.drawTextWithShadow(textRenderer, "—", width - 38, 8, MUTED);
-        ctx.drawTextWithShadow(textRenderer, "×", width - 17, 8, MUTED);
+        ctx.fill(panelX, panelY, panelX + panelW, panelY + TITLE_H, TITLE);
+        ctx.drawTextWithShadow(textRenderer, "RXINV4", panelX + 14, panelY + 11, TEXT);
+        ctx.drawTextWithShadow(textRenderer, "—", panelX + panelW - 42, panelY + 10, MUTED);
+        ctx.drawTextWithShadow(textRenderer, "×", panelX + panelW - 20, panelY + 10, MUTED);
     }
 
     private void drawToolbar(DrawContext ctx, int mx, int my) {
-        int y = TITLE_H;
-        ctx.fill(0, y, width, y + TOOLBAR_H, BG);
-        drawToolButton(ctx, 14, y + 7, 68, "⌂  Home", true, mx, my);
-        drawToolButton(ctx, 91, y + 7, 38, "▣", false, mx, my);
-        drawToolButton(ctx, 137, y + 7, 38, "⌕", false, mx, my);
-        drawToolButton(ctx, 183, y + 7, 38, "</>", false, mx, my);
-        int rightX = width - 110;
-        drawToolButton(ctx, rightX, y + 7, 38, "⚙", false, mx, my);
-        drawToolButton(ctx, rightX + 46, y + 7, 38, "⟳", false, mx, my);
+        int y = panelY + TITLE_H;
+        ctx.fill(panelX, y, panelX + panelW, y + TOOLBAR_H, WINDOW);
 
-        int sw = Math.min(230, Math.max(140, width / 5));
-        int sx = width - 110 - sw - 20;
-        ctx.fill(sx, y + 18, sx + sw, y + 58, 0xFF141B27);
+        drawTopButton(ctx, panelX + 14, y + 8, 78, "Home", true, mx, my);
+        drawTopButton(ctx, panelX + 100, y + 8, 34, "▣", false, mx, my);
+        drawTopButton(ctx, panelX + 142, y + 8, 34, "⌕", false, mx, my);
+        drawTopButton(ctx, panelX + 184, y + 8, 34, "</>", false, mx, my);
+
+        int searchW = Math.min(210, Math.max(120, panelW / 4));
+        int searchX = panelX + panelW - searchW - 62;
+        int searchY = y + 13;
+        ctx.fill(searchX, searchY, searchX + searchW, searchY + 28, 0xFF18212D);
         ctx.drawTextWithShadow(textRenderer, search.isEmpty() ? "Search modules..." : search,
-                sx + 14, y + 34, search.isEmpty() ? MUTED : WHITE);
+                searchX + 9, searchY + 10, search.isEmpty() ? MUTED : TEXT);
+        drawTopButton(ctx, panelX + panelW - 48, y + 8, 34, "⚙", false, mx, my);
     }
 
-    private void drawToolButton(DrawContext ctx, int x, int y, int w, String label,
-                                boolean selected, int mx, int my) {
-        boolean hover = mx >= x && mx < x + w && my >= y && my < y + 58;
-        ctx.fill(x, y, x + w, y + 58,
-                selected ? 0xFF141B27 : hover ? 0xFF172131 : 0xFF111722);
-        ctx.drawTextWithShadow(textRenderer, label, x + (w - textRenderer.getWidth(label)) / 2,
-                y + 21, selected ? WHITE : MUTED);
+    private void drawTopButton(DrawContext ctx, int x, int y, int w, String label,
+                               boolean selected, int mx, int my) {
+        boolean hover = mx >= x && mx < x + w && my >= y && my < y + 38;
+        int color = selected ? 0xFF202B39 : hover ? CARD_HOVER : 0xFF141B25;
+        ctx.fill(x, y, x + w, y + 38, color);
+        ctx.drawTextWithShadow(textRenderer, label,
+                x + (w - textRenderer.getWidth(label)) / 2, y + 15,
+                selected ? TEXT : MUTED);
     }
 
     private void drawSidebar(DrawContext ctx, int mx, int my) {
-        int top = TITLE_H + TOOLBAR_H;
-        ctx.fill(0, top, SIDE_W, height, SIDEBAR);
-        ctx.fill(SIDE_W - 1, top, SIDE_W, height, 0xFF25232A);
-        int y = top + 28;
-        drawSideItem(ctx, mx, my, y, "Favorites", null, favoritesSelected);
-        y += 69;
-        Category[] cats = Category.values();
-        for (Category cat : cats) {
-            String label = displayName(cat);
-            drawSideItem(ctx, mx, my, y, label, cat, !favoritesSelected && activeCategory == cat);
-            y += 69;
+        int top = panelY + TITLE_H + TOOLBAR_H;
+        ctx.fill(panelX, top, panelX + SIDE_W, panelY + panelH, SIDEBAR);
+        ctx.fill(panelX + SIDE_W - 1, top, panelX + SIDE_W, panelY + panelH, BORDER);
+
+        int y = top + 16;
+        drawCategory(ctx, mx, my, y, "Favorites", favoritesSelected);
+        y += 36;
+        for (Category category : Category.values()) {
+            if (y + 30 > panelY + panelH - 24) break;
+            drawCategory(ctx, mx, my, y, displayName(category),
+                    !favoritesSelected && activeCategory == category);
+            y += 36;
         }
-        ctx.drawTextWithShadow(textRenderer, "RXINV4 CLIENT", 12, height - 18, DIM);
+        ctx.drawTextWithShadow(textRenderer, "RXINV4 CLIENT",
+                panelX + 12, panelY + panelH - 17, 0xFF596575);
     }
 
-    private void drawSideItem(DrawContext ctx, int mx, int my, int y, String label,
-                              Category cat, boolean selected) {
-        boolean hover = mx >= 20 && mx < SIDE_W - 16 && my >= y && my < y + 42;
+    private void drawCategory(DrawContext ctx, int mx, int my, int y, String label, boolean selected) {
+        int x = panelX + 10;
+        int right = panelX + SIDE_W - 10;
+        boolean hover = mx >= x && mx < right && my >= y && my < y + 29;
         if (selected) {
-            ctx.fill(20, y, SIDE_W - 16, y + 42, 0xFF141D2A);
-            ctx.fill(20, y + 9, 24, y + 33, BLUE);
+            ctx.fill(x, y, right, y + 29, 0xFF192432);
+            ctx.fill(x, y + 6, x + 3, y + 23, ACCENT);
         } else if (hover) {
-            ctx.fill(20, y, SIDE_W - 16, y + 42, 0xFF111925);
+            ctx.fill(x, y, right, y + 29, 0xFF141D28);
         }
-        int color = selected ? WHITE : MUTED;
-        ctx.drawTextWithShadow(textRenderer, label, 32, y + 16, color);
+        ctx.drawTextWithShadow(textRenderer, label, x + 12, y + 11, selected ? TEXT : MUTED);
     }
 
     private String displayName(Category category) {
@@ -147,71 +162,64 @@ public class ClickGUI extends Screen {
                 : new ArrayList<>(manager.getModules(activeCategory));
         if (search.isBlank()) return source;
         String query = search.toLowerCase(Locale.ROOT);
-        return source.stream().filter(m -> m.getName().toLowerCase(Locale.ROOT).contains(query)
-                || m.getDescription().toLowerCase(Locale.ROOT).contains(query)).toList();
+        return source.stream().filter(m ->
+                m.getName().toLowerCase(Locale.ROOT).contains(query)
+                || (m.getDescription() != null
+                && m.getDescription().toLowerCase(Locale.ROOT).contains(query))).toList();
     }
 
     private void drawModuleList(DrawContext ctx, int mx, int my, float delta) {
-        int left = SIDE_W + 30;
-        int right = width - 26;
-        int top = TITLE_H + TOOLBAR_H + 34;
-        int rowWidth = Math.max(120, right - left);
         List<Module> modules = getVisibleModules();
-
-        ctx.drawTextWithShadow(textRenderer,
-                favoritesSelected ? "Favorites" : displayName(activeCategory),
-                left + 2, top, WHITE);
+        String heading = favoritesSelected ? "Favorites" : displayName(activeCategory);
+        ctx.drawTextWithShadow(textRenderer, heading, listX, panelY + TITLE_H + TOOLBAR_H + 13, TEXT);
         String count = modules.size() + " modules";
         ctx.drawTextWithShadow(textRenderer, count,
-                right - textRenderer.getWidth(count), top, MUTED);
+                listX + listW - textRenderer.getWidth(count), panelY + TITLE_H + TOOLBAR_H + 13, MUTED);
 
-        int listTop = top + 40;
-        int available = Math.max(ROW_HEIGHT, height - listTop - 20);
-        int contentHeight = modules.size() * ROW_HEIGHT;
-        int maxScroll = Math.max(0, contentHeight - available);
-        scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
+        int contentHeight = modules.size() * ROW_H;
+        scrollOffset = Math.max(0, Math.min(scrollOffset, Math.max(0, contentHeight - listH)));
+        ctx.enableScissor(listX, listY, listX + listW, listY + listH);
 
-        ctx.enableScissor(left, listTop, right, listTop + available);
         for (int i = 0; i < modules.size(); i++) {
             Module module = modules.get(i);
-            int y = listTop + i * ROW_HEIGHT - scrollOffset;
-            boolean hover = mx >= left && mx < right && my >= y && my < y + ROW_HEIGHT - 8;
-            ctx.fill(left, y, right, y + ROW_HEIGHT - 8, hover ? ROW_HOVER : ROW_BG);
-            if (module.isEnabled()) ctx.fill(left, y, left + 3, y + ROW_HEIGHT - 8, BLUE);
+            int y = listY + i * ROW_H - scrollOffset;
+            int rowBottom = y + ROW_H - 5;
+            boolean hover = mx >= listX && mx < listX + listW && my >= y && my < rowBottom;
+            ctx.fill(listX, y, listX + listW, rowBottom, hover ? CARD_HOVER : CARD);
+
+            if (module.isEnabled()) ctx.fill(listX, y + 9, listX + 3, rowBottom - 9, ACCENT);
 
             String glyph = iconFor(module);
-            ctx.drawTextWithShadow(textRenderer, glyph, left + 24, y + 38,
-                    module.isEnabled() ? WHITE : MUTED);
-            int nameX = left + 70;
-            ctx.drawTextWithShadow(textRenderer, module.getName(), nameX, y + 30,
-                    module.isEnabled() ? WHITE : 0xFFB1AEB8);
+            ctx.drawTextWithShadow(textRenderer, glyph, listX + 13, y + 22,
+                    module.isEnabled() ? TEXT : MUTED);
+
+            int nameX = listX + 42;
+            ctx.drawTextWithShadow(textRenderer, module.getName(), nameX, y + 13,
+                    module.isEnabled() ? TEXT : 0xFFB8C0CB);
             String description = module.getDescription();
             if (description != null && !description.isBlank()) {
-                if (description.length() > 58) description = description.substring(0, 55) + "...";
-                ctx.drawText(textRenderer, description, nameX, y + 52, MUTED, false);
+                if (description.length() > 48) description = description.substring(0, 45) + "...";
+                ctx.drawText(textRenderer, description, nameX, y + 30, MUTED, false);
             }
 
-            boolean isExpanded = expanded.contains(module);
-            ctx.drawTextWithShadow(textRenderer, isExpanded ? "⌃" : "⋮",
-                    right - 82, y + 38, MUTED);
+            if (favorites.contains(module)) {
+                ctx.drawTextWithShadow(textRenderer, "★", listX + listW - 83, y + 22, 0xFF9B8354);
+            }
+            ctx.drawTextWithShadow(textRenderer, expanded.contains(module) ? "⌃" : "⋮",
+                    listX + listW - 63, y + 22, MUTED);
+
             float current = toggleAnimation.getOrDefault(module, module.isEnabled() ? 1f : 0f);
             float target = module.isEnabled() ? 1f : 0f;
             current += (target - current) * Math.min(1f, delta * 12f);
             toggleAnimation.put(module, current);
-            drawToggle(ctx, right - 58, y + 34, current);
+            drawToggle(ctx, listX + listW - 43, y + 17, current);
 
-            if (favorites.contains(module)) {
-                ctx.drawTextWithShadow(textRenderer, "★", right - 116, y + 38, 0xFF9B8354);
-            }
-
-            if (isExpanded) {
-                int settingY = y + ROW_HEIGHT - 8;
+            if (expanded.contains(module)) {
+                int settingY = rowBottom;
                 for (Setting<?> setting : module.getSettings()) {
                     if (!setting.isVisible()) continue;
-                    settingY = drawSetting(ctx, left, right, settingY, setting);
+                    settingY = drawSetting(ctx, listX, listX + listW, settingY, setting);
                 }
-                ctx.drawTextWithShadow(textRenderer, "Keybind: " + module.keybind.getKeyName(),
-                        left + 14, settingY + 5, MUTED);
             }
         }
         ctx.disableScissor();
@@ -229,56 +237,47 @@ public class ClickGUI extends Screen {
     }
 
     private void drawToggle(DrawContext ctx, int x, int y, float t) {
-        int track = t > 0.5f ? BLUE : 0xFF252D3A;
-        ctx.fill(x, y, x + 46, y + 24, track);
-        int knobX = x + 3 + Math.round(t * 22);
-        ctx.fill(knobX, y + 3, knobX + 18, y + 21, 0xFFE7EAF0);
+        ctx.fill(x, y, x + 34, y + 18, t > 0.5f ? ACCENT : 0xFF29313D);
+        int knobX = x + 2 + Math.round(t * 16);
+        ctx.fill(knobX, y + 2, knobX + 14, y + 16, 0xFFE7EAF0);
     }
 
     private int drawSetting(DrawContext ctx, int left, int right, int y, Setting<?> setting) {
-        ctx.fill(left, y, right, y + 25, 0xFF17161B);
-        ctx.drawTextWithShadow(textRenderer, setting.getName(), left + 14, y + 9, MUTED);
-        if (setting instanceof BooleanSetting bs) {
-            ctx.drawTextWithShadow(textRenderer, bs.getValue() ? "ON" : "OFF",
-                    right - 38, y + 9, bs.getValue() ? BLUE : MUTED);
-        } else if (setting instanceof NumberSetting ns) {
-            String value = ns.format();
-            ctx.drawTextWithShadow(textRenderer, value, right - textRenderer.getWidth(value) - 12,
-                    y + 9, WHITE);
-        } else if (setting instanceof ModeSetting<?> ms) {
-            String value = String.valueOf(ms.getValue());
-            ctx.drawTextWithShadow(textRenderer, value, right - textRenderer.getWidth(value) - 12,
-                    y + 9, WHITE);
-        } else {
-            String value = String.valueOf(setting.getValue());
-            if (value.length() > 18) value = value.substring(0, 15) + "...";
-            ctx.drawTextWithShadow(textRenderer, value, right - textRenderer.getWidth(value) - 12,
-                    y + 9, WHITE);
-        }
-        return y + 25;
+        ctx.fill(left, y, right, y + 24, 0xFF101720);
+        ctx.drawTextWithShadow(textRenderer, setting.getName(), left + 12, y + 8, MUTED);
+        String value;
+        if (setting instanceof BooleanSetting bs) value = bs.getValue() ? "ON" : "OFF";
+        else if (setting instanceof NumberSetting ns) value = ns.format();
+        else value = String.valueOf(setting.getValue());
+        ctx.drawTextWithShadow(textRenderer, value,
+                right - textRenderer.getWidth(value) - 12, y + 8, TEXT);
+        return y + 24;
     }
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
-        searchFocused = false;
-        int searchWidth = Math.min(230, Math.max(140, width / 5));
-        int searchX = width - 110 - searchWidth - 20;
-        int toolbarY = TITLE_H;
-        if (mx >= searchX && mx < searchX + searchWidth
-                && my >= toolbarY + 18 && my < toolbarY + 58) {
+        calculateBounds();
+        if (button == 0 && mx >= panelX + panelW - 48 && mx < panelX + panelW - 14
+                && my >= panelY + TITLE_H + 8 && my < panelY + TITLE_H + TOOLBAR_H) return true;
+
+        int searchW = Math.min(210, Math.max(120, panelW / 4));
+        int searchX = panelX + panelW - searchW - 62;
+        int searchY = panelY + TITLE_H + 13;
+        if (mx >= searchX && mx < searchX + searchW && my >= searchY && my < searchY + 28) {
             searchFocused = true;
             return true;
         }
+        searchFocused = false;
 
-        int sideTop = TITLE_H + TOOLBAR_H;
-        if (mx >= 8 && mx < SIDE_W - 8 && my >= sideTop + 28) {
-            int index = (int)(my - (sideTop + 28)) / 69;
-            if (index == 0) {
+        int sideTop = panelY + TITLE_H + TOOLBAR_H + 16;
+        if (mx >= panelX + 10 && mx < panelX + SIDE_W - 10) {
+            int index = (int)(my - sideTop) / 36;
+            if (my >= sideTop && index == 0) {
                 favoritesSelected = true;
                 scrollOffset = 0;
                 return true;
             }
-            if (index > 0 && index <= Category.values().length) {
+            if (my >= sideTop && index > 0 && index <= Category.values().length) {
                 activeCategory = Category.values()[index - 1];
                 favoritesSelected = false;
                 scrollOffset = 0;
@@ -286,75 +285,36 @@ public class ClickGUI extends Screen {
             }
         }
 
-        List<Module> modules = getVisibleModules();
-        int left = SIDE_W + 30;
-        int right = width - 26;
-        int listTop = TITLE_H + TOOLBAR_H + 34 + 40;
-        int available = Math.max(ROW_HEIGHT, height - listTop - 20);
-        if (mx >= left && mx < right && my >= listTop && my < listTop + available) {
-            int contentY = (int)my - listTop + scrollOffset;
-            int index = contentY / ROW_HEIGHT;
+        if (mx >= listX && mx < listX + listW && my >= listY && my < listY + listH) {
+            List<Module> modules = getVisibleModules();
+            int index = ((int)my - listY + scrollOffset) / ROW_H;
             if (index >= 0 && index < modules.size()) {
                 Module module = modules.get(index);
-                int localX = (int)mx - left;
-                if (localX >= right - left - 42) {
+                int localX = (int)mx - listX;
+                if (button == 1 || localX >= listW - 72 && localX < listW - 45) {
+                    if (!expanded.add(module)) expanded.remove(module);
+                } else if (localX >= listW - 44) {
                     module.toggle();
-                } else if (localX >= right - left - 82) {
-                    if (favorites.contains(module)) favorites.remove(module);
-                    else favorites.add(module);
+                } else if (localX >= listW - 100 && localX < listW - 73) {
+                    if (!favorites.add(module)) favorites.remove(module);
                 } else {
-                    if (expanded.contains(module)) expanded.remove(module);
-                    else expanded.add(module);
+                    module.toggle();
                 }
                 return true;
             }
         }
-
         return super.mouseClicked(mx, my, button);
     }
 
     @Override
     public boolean mouseScrolled(double mx, double my, double horizontalAmount, double verticalAmount) {
-        int listTop = TITLE_H + TOOLBAR_H + 74;
-        int maxScroll = Math.max(0, getVisibleModules().size() * ROW_HEIGHT - (height - listTop - 12));
-        scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - (int)(verticalAmount * ROW_HEIGHT * 2)));
-        return true;
-    }
-
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private void activateSetting(Setting<?> setting, int mouseX) {
-        if (setting instanceof BooleanSetting bs) {
-            bs.toggle();
-        } else if (setting instanceof ModeSetting ms) {
-            ms.cycle();
-        } else if (setting instanceof NumberSetting ns) {
-            draggingSlider = ns;
-            sliderX = SIDE_W + 26;
-            sliderWidth = Math.max(1, width - SIDE_W - 54);
-            updateSlider(mouseX);
-        }
-    }
-
-    private void updateSlider(int mouseX) {
-        if (draggingSlider == null) return;
-        double ratio = Math.max(0, Math.min(1, (mouseX - sliderX) / (double)sliderWidth));
-        draggingSlider.setValue(draggingSlider.getMin()
-                + ratio * (draggingSlider.getMax() - draggingSlider.getMin()));
-    }
-
-    @Override
-    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
-        if (draggingSlider != null) {
-            updateSlider((int)mx);
+        calculateBounds();
+        if (mx >= listX && mx <= listX + listW && my >= listY && my <= listY + listH) {
+            int maxScroll = Math.max(0, getVisibleModules().size() * ROW_H - listH);
+            scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - (int)(verticalAmount * ROW_H * 2)));
             return true;
         }
-        return super.mouseDragged(mx, my, button, dx, dy);
-    }
-
-    @Override
-    public boolean mouseReleased(double mx, double my, int button) {
-        draggingSlider = null;
-        return super.mouseReleased(mx, my, button);
+        return false;
     }
 
     @Override
