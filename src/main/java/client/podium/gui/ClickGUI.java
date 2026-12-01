@@ -26,15 +26,16 @@ public class ClickGUI extends Screen {
     private static final int TEXT_TINY   = 0xFF555577;
 
     // ── Layout ────────────────────────────────────────────────────────────────
-    private static final int PANEL_W   = 148;
+    private static final int PANEL_W   = 490;
     private static final int HEADER_H  = 24;
     private static final int ROW_H     = 19;
     private static final int SET_H     = 20;
     private static final int SLIDER_H  = 28;
     private static final int MODE_H    = 28;
     private static final int GAP       = 6;
-    private static final int START_X   = 8;
-    private static final int START_Y   = 32;
+    private static final int START_X   = 0;
+    private static final int START_Y   = 50;
+    private static final int TAB_H     = 22;
 
     // ── State ─────────────────────────────────────────────────────────────────
     public static class PanelState {
@@ -45,6 +46,8 @@ public class ClickGUI extends Screen {
     private final Map<Category, PanelState> panels = new LinkedHashMap<>();
     private String search = "";
     private boolean searchFocused = false;
+    private Category activeCategory = Category.values()[0];
+    private int scrollOffset = 0;
 
     // Drag
     private PanelState dragPanel;
@@ -63,11 +66,11 @@ public class ClickGUI extends Screen {
     public ClickGUI() {
         super(Text.literal("Podium"));
         Category[] cats = Category.values();
-        for (int i = 0; i < cats.length; i++) {
+        for (Category cat : cats) {
             PanelState s = new PanelState();
-            s.x = START_X + i * (PANEL_W + GAP);
+            s.x = START_X;
             s.y = START_Y;
-            panels.put(cats[i], s);
+            panels.put(cat, s);
         }
     }
 
@@ -86,39 +89,52 @@ public class ClickGUI extends Screen {
 
         openAnim = lerp(openAnim, 1f, dt * 10f);
 
-        // Full-screen overlay
-        ctx.fill(0, 0, width, height, colorAlpha(BG, (int)(openAnim * 0xF0)));
+        // Subtle dim behind one compact floating window.
+        ctx.fill(0, 0, width, height, colorAlpha(0xFF05070C, (int)(openAnim * 0x88)));
 
-        // Dot grid
-        int dotAlpha = (int)(openAnim * 0x18);
-        int dotCol = colorAlpha(0xFFFFFF, dotAlpha);
-        for (int gx = 4; gx < width; gx += 10)
-            for (int gy = 4; gy < height; gy += 10)
-                ctx.fill(gx, gy, gx + 1, gy + 1, dotCol);
-
-        // Search bar
+        int boxX = (width - PANEL_W) / 2;
         drawSearch(ctx, mx, my);
+        drawCategoryTabs(ctx, mx, my, boxX, 27);
 
-        // Panels
         ModuleManager mm = PodiumClient.get().getModuleManager();
-        int idx = 0;
-        for (Map.Entry<Category, PanelState> e : panels.entrySet()) {
-            drawPanel(ctx, mx, my, dt, e.getKey(), e.getValue(),
-                      mm.getModules(e.getKey()), idx++);
-        }
+        PanelState st = panels.get(activeCategory);
+        st.x = boxX;
+        st.y = START_Y;
+        drawPanel(ctx, mx, my, dt, activeCategory, st,
+                  mm.getModules(activeCategory), activeCategory.ordinal());
 
         super.render(ctx, mx, my, delta);
     }
 
     private void drawSearch(DrawContext ctx, int mx, int my) {
-        int w = 200, h = 18;
-        int x = width / 2 - w / 2, y = 7;
+        int w = 190, h = 18;
+        int x = width / 2 - w / 2, y = 5;
         int border = searchFocused ? 0xFF8866FF : 0xFF2A2A44;
         ctx.fill(x - 1, y - 1, x + w + 1, y + h + 1, border);
-        ctx.fill(x, y, x + w, y + h, 0xFF0D0D1C);
+        ctx.fill(x, y, x + w, y + h, 0xFF0D111A);
         String txt = search.isEmpty() ? "search..." : search + (searchFocused ? "|" : "");
         int col = search.isEmpty() ? TEXT_TINY : TEXT_ON;
         ctx.drawTextWithShadow(textRenderer, txt, x + 7, y + 5, col);
+    }
+
+    private void drawCategoryTabs(DrawContext ctx, int mx, int my, int x, int y) {
+        Category[] cats = Category.values();
+        int tabW = PANEL_W / cats.length;
+        for (int i = 0; i < cats.length; i++) {
+            Category cat = cats[i];
+            int tx = x + i * tabW;
+            boolean selected = cat == activeCategory;
+            int accent = cat.getColor().getRGB() | 0xFF000000;
+            boolean hovered = mx >= tx && mx < tx + tabW && my >= y && my < y + TAB_H;
+            ctx.fill(tx, y, tx + tabW - 2, y + TAB_H, selected ? 0xFF171D2A : (hovered ? 0xFF111722 : 0xFF0A0E15));
+            if (selected) ctx.fill(tx, y + TAB_H - 2, tx + tabW - 2, y + TAB_H, accent);
+            String label = cat.getDisplayName().toUpperCase();
+            int maxWidth = tabW - 8;
+            while (textRenderer.getWidth(label) > maxWidth && label.length() > 3)
+                label = label.substring(0, label.length() - 1);
+            int lx = tx + (tabW - textRenderer.getWidth(label)) / 2;
+            ctx.drawTextWithShadow(textRenderer, label, lx, y + 7, selected ? TEXT_ON : TEXT_DIM);
+        }
     }
 
     private List<Module> visible(List<Module> mods) {
@@ -140,7 +156,10 @@ public class ClickGUI extends Screen {
         int px = st.x;
         int py = st.y + (int)((1f - easeOut(pa)) * -18);
 
-        int panelH = computeHeight(st, vis);
+        int fullPanelH = computeHeight(st, vis);
+        int panelH = Math.min(fullPanelH, Math.max(HEADER_H + ROW_H, height - py - 10));
+        int maxScroll = Math.max(0, fullPanelH - panelH);
+        scrollOffset = Math.max(0, Math.min(scrollOffset, maxScroll));
 
         // Shadow
         ctx.fill(px + 2, py + 2, px + PANEL_W + 2, py + panelH + 2, 0x44000000);
@@ -167,10 +186,12 @@ public class ClickGUI extends Screen {
         // Header separator
         ctx.fill(px, py + HEADER_H - 1, px + PANEL_W, py + HEADER_H, withAlpha(accent, 0x44));
 
-        int y = py + HEADER_H;
+        ctx.enableScissor(px, py + HEADER_H, px + PANEL_W, py + panelH - 1);
+        int y = py + HEADER_H - scrollOffset;
         for (Module m : vis) {
             y = drawModule(ctx, mx, my, dt, st, px, y, m, accent);
         }
+        ctx.disableScissor();
         // Bottom border
         ctx.fill(px, py + panelH - 1, px + PANEL_W, py + panelH, withAlpha(accent, 0x33));
     }
@@ -311,19 +332,28 @@ public class ClickGUI extends Screen {
         searchFocused = false;
 
         // Search bar
-        int sw = 200, sx = width / 2 - sw / 2;
-        if (mx >= sx && mx < sx + sw && my >= 7 && my < 7 + 18) {
+        int sw = 190, sx = width / 2 - sw / 2;
+        if (mx >= sx && mx < sx + sw && my >= 5 && my < 5 + 18) {
             searchFocused = true;
             return true;
         }
 
-        ModuleManager mm = PodiumClient.get().getModuleManager();
-        for (Map.Entry<Category, PanelState> e : panels.entrySet()) {
-            Category cat = e.getKey();
-            PanelState st = e.getValue();
-            List<Module> vis = visible(mm.getModules(cat));
+        // Category tabs
+        int boxX = (width - PANEL_W) / 2;
+        int tabW = PANEL_W / Category.values().length;
+        if (my >= 27 && my < 27 + TAB_H && mx >= boxX && mx < boxX + PANEL_W) {
+            int tab = Math.min(Category.values().length - 1, (int)(mx - boxX) / tabW);
+            activeCategory = Category.values()[tab];
+            scrollOffset = 0;
+            return true;
+        }
 
-            int px = st.x, py = st.y;
+        ModuleManager mm = PodiumClient.get().getModuleManager();
+        Category cat = activeCategory;
+        PanelState st = panels.get(cat);
+        List<Module> vis = visible(mm.getModules(cat));
+
+        int px = st.x, py = st.y;
             // Header drag
             if (mx >= px && mx < px + PANEL_W && my >= py && my < py + HEADER_H) {
                 dragPanel = st;
@@ -331,7 +361,7 @@ public class ClickGUI extends Screen {
                 dragOffY = (int)my - py;
                 return true;
             }
-            int y = py + HEADER_H;
+            int y = py + HEADER_H - scrollOffset;
             for (Module m : vis) {
                 if (my >= y && my < y + ROW_H && mx >= px && mx < px + PANEL_W) {
                     int toggleX = px + PANEL_W - 28;
@@ -357,8 +387,17 @@ public class ClickGUI extends Screen {
                     y += SET_H; // keybind row
                 }
             }
-        }
         return super.mouseClicked(mx, my, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double horizontalAmount, double verticalAmount) {
+        PanelState st = panels.get(activeCategory);
+        int maxScroll = Math.max(0, computeHeight(st, visible(
+                PodiumClient.get().getModuleManager().getModules(activeCategory)))
+                - (height - st.y - 10));
+        scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - (int)(verticalAmount * ROW_H * 3)));
+        return true;
     }
 
     @SuppressWarnings({"unchecked","rawtypes"})
