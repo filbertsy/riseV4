@@ -1,5 +1,4 @@
-
-name: Unzip Uploaded Archive
+name: Unzip and Compile Podium Client
 
 on:
   workflow_dispatch:
@@ -13,20 +12,22 @@ permissions:
   contents: write
 
 jobs:
-  unzip:
+  unzip-and-build:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Extract ZIP into root
         run: |
-          unzip -o "${{ inputs.zip_file }}" -d .
-
-      - name: Remove uploaded ZIP
-        run: |
-          rm -f "${{ inputs.zip_file }}"
+          set -euo pipefail
+          ZIP_FILE="${{ inputs.zip_file }}"
+          test -f "$ZIP_FILE" || { echo "ZIP file not found: $ZIP_FILE"; exit 1; }
+          unzip -o "$ZIP_FILE" -d .
+          rm -f "$ZIP_FILE"
 
       - name: Commit extracted files
         run: |
@@ -35,5 +36,54 @@ jobs:
           git add -A
           if ! git diff --cached --quiet; then
             git commit -m "Extract uploaded ZIP into repository root"
-            git push
+            git push origin HEAD:main
+          else
+            echo "No extracted changes to commit."
           fi
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up Gradle 8.11
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11'
+
+      - name: Generate Gradle wrapper
+        run: gradle wrapper --gradle-version 8.11
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Cache Gradle caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Build remapped JAR
+        run: ./gradlew build --no-daemon --stacktrace
+        env:
+          GRADLE_OPTS: "-Xmx2g -Dfile.encoding=UTF-8"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: podium-client-unzip-${{ github.run_number }}
+          path: |
+            build/libs/*.jar
+            !build/libs/*-dev.jar
+            !build/libs/*-sources.jar
+          retention-days: 30
+
+      - name: List built JARs
+        if: always()
+        run: ls -lh build/libs/ || echo "build/libs not found"
