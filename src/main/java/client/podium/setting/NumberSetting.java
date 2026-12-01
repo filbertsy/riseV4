@@ -61,6 +61,7 @@ public class NumberSetting extends Setting<Double> {
     }
 
     public int getIntValue() { return (int) Math.round(value); }
+    public long getLongValue() { return Math.round(value); }
     public float getFloatValue() { return value.floatValue(); }
     public double getMin() { return min; }
     public double getMax() { return max; }
