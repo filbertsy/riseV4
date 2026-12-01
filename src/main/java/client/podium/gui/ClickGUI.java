@@ -68,8 +68,8 @@ public class ClickGUI extends Screen {
         Category[] cats = Category.values();
         for (Category cat : cats) {
             PanelState s = new PanelState();
-            s.x = START_X;
-            s.y = START_Y;
+            s.x = -1;
+            s.y = -1;
             panels.put(cat, s);
         }
     }
@@ -92,14 +92,14 @@ public class ClickGUI extends Screen {
         // Subtle dim behind one compact floating window.
         ctx.fill(0, 0, width, height, colorAlpha(0xFF05070C, (int)(openAnim * 0x88)));
 
-        int boxX = (width - PANEL_W) / 2;
         drawSearch(ctx, mx, my);
-        drawCategoryTabs(ctx, mx, my, boxX, 27);
 
         ModuleManager mm = PodiumClient.get().getModuleManager();
         PanelState st = panels.get(activeCategory);
-        st.x = boxX;
-        st.y = START_Y;
+        if (st.x < 0) st.x = (width - PANEL_W) / 2;
+        if (st.y < 0) st.y = START_Y;
+        int boxX = st.x;
+        drawCategoryTabs(ctx, mx, my, boxX, 27);
         drawPanel(ctx, mx, my, dt, activeCategory, st,
                   mm.getModules(activeCategory), activeCategory.ordinal());
 
@@ -339,7 +339,7 @@ public class ClickGUI extends Screen {
         }
 
         // Category tabs
-        int boxX = (width - PANEL_W) / 2;
+        int boxX = panels.get(activeCategory).x;
         int tabW = PANEL_W / Category.values().length;
         if (my >= 27 && my < 27 + TAB_H && mx >= boxX && mx < boxX + PANEL_W) {
             int tab = Math.min(Category.values().length - 1, (int)(mx - boxX) / tabW);
