@@ -66,7 +66,7 @@ public class ClickGUI extends Screen {
         panelY = (height - panelH) / 2;
         listX = panelX + sideW + 18;
         listY = panelY + TITLE_H + TOOLBAR_H + 38;
-        listW = panelW - SIDE_W - 36;
+        listW = panelW - sideW - 36;
         listH = panelY + panelH - 18 - listY;
     }
 
@@ -125,8 +125,8 @@ public class ClickGUI extends Screen {
 
     private void drawSidebar(DrawContext ctx, int mx, int my) {
         int top = panelY + TITLE_H + TOOLBAR_H;
-        ctx.fill(panelX, top, panelX + SIDE_W, panelY + panelH, SIDEBAR);
-        ctx.fill(panelX + SIDE_W - 1, top, panelX + SIDE_W, panelY + panelH, BORDER);
+        ctx.fill(panelX, top, panelX + sideW, panelY + panelH, SIDEBAR);
+        ctx.fill(panelX + sideW - 1, top, panelX + sideW, panelY + panelH, BORDER);
 
         int y = top + 16;
         drawCategory(ctx, mx, my, y, "Favorites", favoritesSelected);
@@ -143,7 +143,7 @@ public class ClickGUI extends Screen {
 
     private void drawCategory(DrawContext ctx, int mx, int my, int y, String label, boolean selected) {
         int x = panelX + 10;
-        int right = panelX + SIDE_W - 10;
+        int right = panelX + sideW - 10;
         boolean hover = mx >= x && mx < right && my >= y && my < y + 29;
         if (selected) {
             ctx.fill(x, y, right, y + 29, 0xFF192432);
@@ -279,7 +279,7 @@ public class ClickGUI extends Screen {
         searchFocused = false;
 
         int sideTop = panelY + TITLE_H + TOOLBAR_H + 16;
-        if (mx >= panelX + 10 && mx < panelX + SIDE_W - 10) {
+        if (mx >= panelX + 10 && mx < panelX + sideW - 10) {
             int index = (int)(my - sideTop) / 36;
             if (my >= sideTop && index == 0) {
                 favoritesSelected = true;
