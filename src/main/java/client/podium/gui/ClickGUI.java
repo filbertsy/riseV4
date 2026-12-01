@@ -25,7 +25,7 @@ public class ClickGUI extends Screen {
 
     private static final int TITLE_H = 30;
     private static final int TOOLBAR_H = 54;
-    private static final int SIDE_W = 142;
+    private int sideW = 142;
     private static final int ROW_H = 58;
 
     public static final class PanelState {
@@ -58,11 +58,13 @@ public class ClickGUI extends Screen {
     @Override public boolean shouldPause() { return false; }
 
     private void calculateBounds() {
-        panelW = Math.min(860, Math.max(420, width - 24));
-        panelH = Math.min(560, Math.max(300, height - 24));
+        // Fit the actual Minecraft-scaled viewport, including iPad portrait mode.
+        panelW = Math.max(280, Math.min(820, width - 20));
+        panelH = Math.max(250, Math.min(560, height - 20));
+        sideW = Math.min(142, Math.max(104, panelW / 4));
         panelX = (width - panelW) / 2;
         panelY = (height - panelH) / 2;
-        listX = panelX + SIDE_W + 18;
+        listX = panelX + sideW + 18;
         listY = panelY + TITLE_H + TOOLBAR_H + 38;
         listW = panelW - SIDE_W - 36;
         listH = panelY + panelH - 18 - listY;
@@ -92,18 +94,23 @@ public class ClickGUI extends Screen {
         int y = panelY + TITLE_H;
         ctx.fill(panelX, y, panelX + panelW, y + TOOLBAR_H, WINDOW);
 
-        drawTopButton(ctx, panelX + 14, y + 8, 78, "Home", true, mx, my);
-        drawTopButton(ctx, panelX + 100, y + 8, 34, "▣", false, mx, my);
-        drawTopButton(ctx, panelX + 142, y + 8, 34, "⌕", false, mx, my);
-        drawTopButton(ctx, panelX + 184, y + 8, 34, "</>", false, mx, my);
+        boolean compact = panelW < 540;
+        drawTopButton(ctx, panelX + 12, y + 8, compact ? 62 : 72, "Home", true, mx, my);
+        if (!compact) {
+            drawTopButton(ctx, panelX + 92, y + 8, 32, "▣", false, mx, my);
+            drawTopButton(ctx, panelX + 132, y + 8, 32, "⌕", false, mx, my);
+            drawTopButton(ctx, panelX + 172, y + 8, 32, "</>", false, mx, my);
+        }
 
-        int searchW = Math.min(210, Math.max(120, panelW / 4));
-        int searchX = panelX + panelW - searchW - 62;
         int searchY = y + 13;
+        int gearX = panelX + panelW - 46;
+        int searchX = compact ? panelX + 84 : panelX + 214;
+        int searchW = Math.max(64, gearX - searchX - 8);
         ctx.fill(searchX, searchY, searchX + searchW, searchY + 28, 0xFF18212D);
-        ctx.drawTextWithShadow(textRenderer, search.isEmpty() ? "Search modules..." : search,
-                searchX + 9, searchY + 10, search.isEmpty() ? MUTED : TEXT);
-        drawTopButton(ctx, panelX + panelW - 48, y + 8, 34, "⚙", false, mx, my);
+        String placeholder = compact ? "Search" : "Search modules...";
+        ctx.drawTextWithShadow(textRenderer, search.isEmpty() ? placeholder : search,
+                searchX + 8, searchY + 10, search.isEmpty() ? MUTED : TEXT);
+        drawTopButton(ctx, gearX, y + 8, 32, "⚙", false, mx, my);
     }
 
     private void drawTopButton(DrawContext ctx, int x, int y, int w, String label,
@@ -260,8 +267,10 @@ public class ClickGUI extends Screen {
         if (button == 0 && mx >= panelX + panelW - 48 && mx < panelX + panelW - 14
                 && my >= panelY + TITLE_H + 8 && my < panelY + TITLE_H + TOOLBAR_H) return true;
 
-        int searchW = Math.min(210, Math.max(120, panelW / 4));
-        int searchX = panelX + panelW - searchW - 62;
+        boolean compact = panelW < 540;
+        int gearX = panelX + panelW - 46;
+        int searchX = compact ? panelX + 84 : panelX + 214;
+        int searchW = Math.max(64, gearX - searchX - 8);
         int searchY = panelY + TITLE_H + 13;
         if (mx >= searchX && mx < searchX + searchW && my >= searchY && my < searchY + 28) {
             searchFocused = true;
@@ -277,7 +286,7 @@ public class ClickGUI extends Screen {
                 scrollOffset = 0;
                 return true;
             }
-            if (my >= sideTop && index > 0 && index <= Category.values().length) {
+            if (my >= sideTop && my < sideTop + 36 * (Category.values().length + 1) && index > 0 && index <= Category.values().length) {
                 activeCategory = Category.values()[index - 1];
                 favoritesSelected = false;
                 scrollOffset = 0;
