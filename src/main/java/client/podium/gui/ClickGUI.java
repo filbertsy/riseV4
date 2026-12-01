@@ -46,6 +46,7 @@ public class ClickGUI extends Screen {
     private String search = "";
     private boolean searchFocused;
     private int scrollOffset;
+    private int sidebarScrollOffset;
 
     private int panelX, panelY, panelW, panelH;
     private int listX, listY, listW, listH;
@@ -130,15 +131,24 @@ public class ClickGUI extends Screen {
         ctx.fill(panelX, top, panelX + sideW, panelY + panelH, SIDEBAR);
         ctx.fill(panelX + sideW - 1, top, panelX + sideW, panelY + panelH, BORDER);
 
-        int y = top + 16;
+        int footerY = panelY + panelH - 28;
+        int clipTop = top + 8;
+        int clipBottom = footerY - 6;
+        int contentHeight = 16 + 36 * (Category.values().length + 1);
+        int viewportHeight = Math.max(0, clipBottom - clipTop);
+        sidebarScrollOffset = Math.max(0, Math.min(sidebarScrollOffset,
+                Math.max(0, contentHeight - viewportHeight)));
+
+        ctx.enableScissor(panelX, clipTop, panelX + sideW, clipBottom);
+        int y = top + 16 - sidebarScrollOffset;
         drawCategory(ctx, mx, my, y, "Favorites", favoritesSelected);
         y += 36;
         for (Category category : Category.values()) {
-            if (y + 30 > panelY + panelH - 24) break;
             drawCategory(ctx, mx, my, y, displayName(category),
                     !favoritesSelected && activeCategory == category);
             y += 36;
         }
+        ctx.disableScissor();
         ctx.drawTextWithShadow(textRenderer, "RXINV4 CLIENT",
                 panelX + 12, panelY + panelH - 17, 0xFF596575);
     }
@@ -286,14 +296,17 @@ public class ClickGUI extends Screen {
         searchFocused = false;
 
         int sideTop = panelY + TITLE_H + TOOLBAR_H + 16;
-        if (mx >= panelX + 10 && mx < panelX + sideW - 10) {
-            int index = (int)(my - sideTop) / 36;
-            if (my >= sideTop && index == 0) {
+        int sideClipTop = panelY + TITLE_H + TOOLBAR_H + 8;
+        int sideClipBottom = panelY + panelH - 34;
+        if (mx >= panelX + 10 && mx < panelX + sideW - 10
+                && my >= sideClipTop && my < sideClipBottom) {
+            int index = (int)(my - sideTop + sidebarScrollOffset) / 36;
+            if (index == 0) {
                 favoritesSelected = true;
                 scrollOffset = 0;
                 return true;
             }
-            if (my >= sideTop && my < sideTop + 36 * (Category.values().length + 1) && index > 0 && index <= Category.values().length) {
+            if (index > 0 && index <= Category.values().length) {
                 activeCategory = Category.values()[index - 1];
                 favoritesSelected = false;
                 scrollOffset = 0;
@@ -339,6 +352,16 @@ public class ClickGUI extends Screen {
     @Override
     public boolean mouseScrolled(double mx, double my, double horizontalAmount, double verticalAmount) {
         calculateBounds();
+        int sideTop = panelY + TITLE_H + TOOLBAR_H + 8;
+        int sideBottom = panelY + panelH - 34;
+        if (mx >= panelX && mx < panelX + sideW && my >= sideTop && my < sideBottom) {
+            int contentHeight = 16 + 36 * (Category.values().length + 1);
+            int viewportHeight = Math.max(0, sideBottom - sideTop - 6);
+            int maxSidebarScroll = Math.max(0, contentHeight - viewportHeight);
+            sidebarScrollOffset = Math.max(0, Math.min(maxSidebarScroll,
+                    sidebarScrollOffset - (int)(verticalAmount * 36 * 2)));
+            return true;
+        }
         if (mx >= listX && mx <= listX + listW && my >= listY && my <= listY + listH) {
             int maxScroll = Math.max(0, getVisibleModules().stream().mapToInt(m -> ROW_H + (expanded.contains(m) ? settingsHeight(m) : 0)).sum() - listH);
             scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - (int)(verticalAmount * ROW_H * 2)));
