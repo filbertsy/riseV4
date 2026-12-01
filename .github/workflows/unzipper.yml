@@ -36,6 +36,7 @@ jobs:
             rm "$archive"
           done
 
+  
       - name: Commit extracted files
         run: |
           git config user.name "github-actions[bot]"
@@ -43,9 +44,12 @@ jobs:
 
           git add -A
 
+          # Keep workflow files out of this commit
+          git restore --staged -- .github/workflows/ || true
+
           if ! git diff --cached --quiet; then
             git commit -m "Extract uploaded ZIP files"
             git push
           else
-            echo "No extracted changes to commit."
+            echo "No non-workflow changes to commit."
           fi
