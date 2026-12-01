@@ -16,7 +16,7 @@ public class ClickGUI extends Screen {
     private static final int BAR = 0xFF0D111B;
     private static final int SIDEBAR = 0xFF0B101A;
     private static final int ROW_BG = 0xFF111722;
-    private static final int ROW_HEIGHTOVER = 0xFF172131;
+    private static final int ROW_HOVER = 0xFF172131;
     private static final int BLUE = 0xFF244D78;
     private static final int WHITE = 0xFFE6EAF0;
     private static final int MUTED = 0xFF777F8D;
@@ -316,7 +316,7 @@ public class ClickGUI extends Screen {
     @Override
     public boolean mouseScrolled(double mx, double my, double horizontalAmount, double verticalAmount) {
         int listTop = TITLE_H + TOOLBAR_H + 74;
-        int maxScroll = Math.max(0, getVisibleModules().size() * ROW_H - (height - listTop - 12));
+        int maxScroll = Math.max(0, getVisibleModules().size() * ROW_HEIGHT - (height - listTop - 12));
         scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - (int)(verticalAmount * ROW_HEIGHT * 2)));
         return true;
     }
