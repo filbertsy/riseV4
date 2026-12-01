@@ -41,6 +41,8 @@ public class ClickGUI extends Screen {
     private final Set<Module> favorites = new LinkedHashSet<>();
     private final Set<Module> expanded = new HashSet<>();
     private final Map<Module, Float> toggleAnimation = new WeakHashMap<>();
+    private final Map<Module, Float> expandAnimation = new WeakHashMap<>();
+    private final Map<Module, Integer> moduleYPositions = new HashMap<>();
     private String search = "";
     private boolean searchFocused;
     private int scrollOffset;
@@ -175,59 +177,67 @@ public class ClickGUI extends Screen {
                 && m.getDescription().toLowerCase(Locale.ROOT).contains(query))).toList();
     }
 
+    private int settingsHeight(Module module) {
+        return (int) module.getSettings().stream().filter(Setting::isVisible).count() * 27 + 8;
+    }
+
     private void drawModuleList(DrawContext ctx, int mx, int my, float delta) {
         List<Module> modules = getVisibleModules();
         String heading = favoritesSelected ? "Favorites" : displayName(activeCategory);
         ctx.drawTextWithShadow(textRenderer, heading, listX, panelY + TITLE_H + TOOLBAR_H + 13, TEXT);
         String count = modules.size() + " modules";
-        ctx.drawTextWithShadow(textRenderer, count,
-                listX + listW - textRenderer.getWidth(count), panelY + TITLE_H + TOOLBAR_H + 13, MUTED);
+        ctx.drawTextWithShadow(textRenderer, count, listX + listW - textRenderer.getWidth(count),
+                panelY + TITLE_H + TOOLBAR_H + 13, MUTED);
 
-        int contentHeight = modules.size() * ROW_H;
-        scrollOffset = Math.max(0, Math.min(scrollOffset, Math.max(0, contentHeight - listH)));
+        int total = 0;
+        for (Module m : modules) {
+            float v = expandAnimation.getOrDefault(m, 0f);
+            float target = expanded.contains(m) ? 1f : 0f;
+            v += (target - v) * Math.min(1f, delta * 14f);
+            if (Math.abs(target - v) < 0.015f) v = target;
+            expandAnimation.put(m, v);
+            total += ROW_H + Math.round(settingsHeight(m) * v);
+        }
+        scrollOffset = Math.max(0, Math.min(scrollOffset, Math.max(0, total - listH)));
         ctx.enableScissor(listX, listY, listX + listW, listY + listH);
-
-        for (int i = 0; i < modules.size(); i++) {
-            Module module = modules.get(i);
-            int y = listY + i * ROW_H - scrollOffset;
-            int rowBottom = y + ROW_H - 5;
-            boolean hover = mx >= listX && mx < listX + listW && my >= y && my < rowBottom;
-            ctx.fill(listX, y, listX + listW, rowBottom, hover ? CARD_HOVER : CARD);
-
-            if (module.isEnabled()) ctx.fill(listX, y + 9, listX + 3, rowBottom - 9, ACCENT);
-
-            String glyph = iconFor(module);
-            ctx.drawTextWithShadow(textRenderer, glyph, listX + 13, y + 22,
-                    module.isEnabled() ? TEXT : MUTED);
-
+        moduleYPositions.clear();
+        int y = listY - scrollOffset;
+        for (Module module : modules) {
+            moduleYPositions.put(module, y);
+            int bottom = y + ROW_H - 5;
+            boolean hover = mx >= listX && mx < listX + listW && my >= y && my < bottom;
+            ctx.fill(listX, y, listX + listW, bottom, hover ? CARD_HOVER : CARD);
+            if (module.isEnabled()) ctx.fill(listX, y + 9, listX + 3, bottom - 9, ACCENT);
+            ctx.drawTextWithShadow(textRenderer, iconFor(module), listX + 13, y + 22, module.isEnabled() ? TEXT : MUTED);
             int nameX = listX + 42;
-            ctx.drawTextWithShadow(textRenderer, module.getName(), nameX, y + 13,
-                    module.isEnabled() ? TEXT : 0xFFB8C0CB);
-            String description = module.getDescription();
-            if (description != null && !description.isBlank()) {
-                if (description.length() > 48) description = description.substring(0, 45) + "...";
-                ctx.drawText(textRenderer, description, nameX, y + 30, MUTED, false);
-            }
+            int textWidth = Math.max(20, listW - 145);
+            ctx.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(module.getName(), textWidth),
+                    nameX, y + 12, module.isEnabled() ? TEXT : 0xFFB8C0CB);
+            String desc = module.getDescription();
+            if (desc != null && !desc.isBlank())
+                ctx.drawText(textRenderer, textRenderer.trimToWidth(desc, textWidth), nameX, y + 30, MUTED, false);
 
-            if (favorites.contains(module)) {
-                ctx.drawTextWithShadow(textRenderer, "★", listX + listW - 83, y + 22, 0xFF9B8354);
-            }
+            ctx.drawTextWithShadow(textRenderer, favorites.contains(module) ? "★" : "",
+                    listX + listW - 83, y + 22, 0xFF9B8354);
             ctx.drawTextWithShadow(textRenderer, expanded.contains(module) ? "⌃" : "⋮",
                     listX + listW - 63, y + 22, MUTED);
+            float t = toggleAnimation.getOrDefault(module, module.isEnabled() ? 1f : 0f);
+            t += ((module.isEnabled() ? 1f : 0f) - t) * Math.min(1f, delta * 12f);
+            toggleAnimation.put(module, t);
+            drawToggle(ctx, listX + listW - 43, y + 17, t);
 
-            float current = toggleAnimation.getOrDefault(module, module.isEnabled() ? 1f : 0f);
-            float target = module.isEnabled() ? 1f : 0f;
-            current += (target - current) * Math.min(1f, delta * 12f);
-            toggleAnimation.put(module, current);
-            drawToggle(ctx, listX + listW - 43, y + 17, current);
-
-            if (expanded.contains(module)) {
-                int settingY = rowBottom;
+            int settingHeight = Math.round(settingsHeight(module) * expandAnimation.getOrDefault(module, 0f));
+            if (settingHeight > 0) {
+                ctx.enableScissor(listX, bottom, listX + listW, bottom + settingHeight);
+                int sy = bottom + 4;
                 for (Setting<?> setting : module.getSettings()) {
                     if (!setting.isVisible()) continue;
-                    settingY = drawSetting(ctx, listX, listX + listW, settingY, setting);
+                    drawSetting(ctx, listX, listX + listW, sy, setting);
+                    sy += 27;
                 }
+                ctx.disableScissor();
             }
+            y += ROW_H + settingHeight;
         }
         ctx.disableScissor();
     }
@@ -249,16 +259,13 @@ public class ClickGUI extends Screen {
         ctx.fill(knobX, y + 2, knobX + 14, y + 16, 0xFFE7EAF0);
     }
 
-    private int drawSetting(DrawContext ctx, int left, int right, int y, Setting<?> setting) {
-        ctx.fill(left, y, right, y + 24, 0xFF101720);
-        ctx.drawTextWithShadow(textRenderer, setting.getName(), left + 12, y + 8, MUTED);
-        String value;
-        if (setting instanceof BooleanSetting bs) value = bs.getValue() ? "ON" : "OFF";
-        else if (setting instanceof NumberSetting ns) value = ns.format();
-        else value = String.valueOf(setting.getValue());
-        ctx.drawTextWithShadow(textRenderer, value,
-                right - textRenderer.getWidth(value) - 12, y + 8, TEXT);
-        return y + 24;
+    private void drawSetting(DrawContext ctx, int left, int right, int y, Setting<?> setting) {
+        ctx.fill(left + 1, y, right - 1, y + 25, 0xFF101720);
+        ctx.drawTextWithShadow(textRenderer, textRenderer.trimToWidth(setting.getName(),
+                Math.max(24, (right - left) / 2)), left + 12, y + 8, MUTED);
+        String value = setting instanceof BooleanSetting bs ? (bs.getValue() ? "ON" : "OFF")
+                : setting instanceof NumberSetting ns ? ns.format() : String.valueOf(setting.getValue());
+        ctx.drawTextWithShadow(textRenderer, value, right - textRenderer.getWidth(value) - 12, y + 8, TEXT);
     }
 
     @Override
@@ -295,22 +302,36 @@ public class ClickGUI extends Screen {
         }
 
         if (mx >= listX && mx < listX + listW && my >= listY && my < listY + listH) {
-            List<Module> modules = getVisibleModules();
-            int index = ((int)my - listY + scrollOffset) / ROW_H;
-            if (index >= 0 && index < modules.size()) {
-                Module module = modules.get(index);
-                int localX = (int)mx - listX;
-                if (button == 1 || localX >= listW - 72 && localX < listW - 45) {
-                    if (!expanded.add(module)) expanded.remove(module);
-                } else if (localX >= listW - 44) {
-                    module.toggle();
-                } else if (localX >= listW - 100 && localX < listW - 73) {
-                    if (!favorites.add(module)) favorites.remove(module);
-                } else {
-                    module.toggle();
+            for (Module module : getVisibleModules()) {
+                Integer rowY = moduleYPositions.get(module);
+                if (rowY == null) continue;
+                int rowBottom = rowY + ROW_H - 5;
+                if (my >= rowY && my < rowBottom) {
+                    int x = (int) mx - listX;
+                    if (button == 1 || (x >= listW - 72 && x < listW - 45)) {
+                        if (!expanded.add(module)) expanded.remove(module);
+                    } else if (x >= listW - 44) module.toggle();
+                    else if (x >= listW - 100 && x < listW - 73) {
+                        if (!favorites.add(module)) favorites.remove(module);
+                    } else module.toggle();
+                    return true;
                 }
-                return true;
+                int sy = rowBottom + 4;
+                int visible = 0;
+                if (expanded.contains(module) && my >= sy && my < sy + settingsHeight(module)) {
+                    int index = ((int) my - sy) / 27;
+                    for (Setting<?> setting : module.getSettings()) {
+                        if (!setting.isVisible()) continue;
+                        if (visible++ != index) continue;
+                        if (setting instanceof BooleanSetting bs) bs.toggle();
+                        else if (setting instanceof ModeSetting<?> ms) ms.cycle();
+                        else if (setting instanceof NumberSetting ns)
+                            ns.setValue(ns.getValue() + (button == 0 ? ns.getStep() : -ns.getStep()));
+                        return true;
+                    }
+                }
             }
+            return true;
         }
         return super.mouseClicked(mx, my, button);
     }
@@ -319,7 +340,7 @@ public class ClickGUI extends Screen {
     public boolean mouseScrolled(double mx, double my, double horizontalAmount, double verticalAmount) {
         calculateBounds();
         if (mx >= listX && mx <= listX + listW && my >= listY && my <= listY + listH) {
-            int maxScroll = Math.max(0, getVisibleModules().size() * ROW_H - listH);
+            int maxScroll = Math.max(0, getVisibleModules().stream().mapToInt(m -> ROW_H + (expanded.contains(m) ? settingsHeight(m) : 0)).sum() - listH);
             scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - (int)(verticalAmount * ROW_H * 2)));
             return true;
         }
