@@ -11,7 +11,7 @@ import net.minecraft.network.packet.s2c.play.ExplosionS2CPacket;
 
 public class Velocity extends Module {
 
-    public enum Mode { CANCEL, MODIFY, LAGG }
+    public enum Mode { MODIFY, LAGG }
 
     private final ModeSetting<Mode> mode       = new ModeSetting<>("Mode",       Mode.MODIFY,  Mode.values());
     private final NumberSetting     horizontal  = new NumberSetting("Horizontal %", 20, 0, 100, 5);
@@ -40,7 +40,6 @@ public class Velocity extends Module {
 
     private void handleVelocity(PacketReceiveEvent event) {
         switch (mode.getValue()) {
-            case CANCEL -> event.cancel();
             case MODIFY -> {
                 // Velocity modification happens via the VelocityEvent from EntityMixin
                 // The packet is let through, but EntityMixin intercepts setVelocity
