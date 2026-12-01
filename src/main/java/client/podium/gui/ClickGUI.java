@@ -16,7 +16,7 @@ public class ClickGUI extends Screen {
     private static final int BAR = 0xFF0D111B;
     private static final int SIDEBAR = 0xFF0B101A;
     private static final int ROW_BG = 0xFF111722;
-    private static final int ROW_HOVER = 0xFF172131;
+    private static final int ROW_HEIGHTOVER = 0xFF172131;
     private static final int BLUE = 0xFF244D78;
     private static final int WHITE = 0xFFE6EAF0;
     private static final int MUTED = 0xFF777F8D;
@@ -26,6 +26,17 @@ public class ClickGUI extends Screen {
     private static final int TOOLBAR_H = 76;
     private static final int SIDE_W = 198;
     private static final int ROW_HEIGHT = 98;
+
+    public static final class PanelState {
+        public int x;
+        public int y;
+    }
+
+    private final Map<Category, PanelState> panels = new EnumMap<>(Category.class);
+
+    public Map<Category, PanelState> getPanels() {
+        return panels;
+    }
 
     private Category activeCategory;
     private boolean favoritesSelected = true;
@@ -41,6 +52,7 @@ public class ClickGUI extends Screen {
     public ClickGUI() {
         super(Text.literal("RXINV4"));
         activeCategory = Category.COMBAT;
+        for (Category category : Category.values()) panels.put(category, new PanelState());
     }
 
     @Override public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {}
