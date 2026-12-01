@@ -1,0 +1,72 @@
+name: Compile Podium Client
+
+on:
+  push:
+    branches: [ main, master, dev ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:   # lets you trigger it manually from the Actions tab
+
+jobs:
+  build:
+    name: Build JAR
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Pull the code
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. Java 21
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      # 3. Install Gradle 8.11 and generate the wrapper
+      #    (skips needing the wrapper JAR committed to the repo)
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11'
+
+      # 4. Generate wrapper so subsequent steps can use ./gradlew
+      - name: Generate Gradle wrapper
+        run: gradle wrapper --gradle-version 8.11
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      # 5. Cache Gradle downloads between runs (saves ~2 min per build)
+      - name: Cache Gradle caches
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      # 6. Build — loom remaps and produces the fabric JAR
+      - name: Build remapped JAR
+        run: ./gradlew build --no-daemon --stacktrace
+        env:
+          GRADLE_OPTS: "-Xmx2g -Dfile.encoding=UTF-8"
+
+      # 7. Upload every JAR so you can download from Actions tab
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: podium-client-${{ github.ref_name }}-${{ github.run_number }}
+          path: |
+            build/libs/*.jar
+            !build/libs/*-dev.jar
+            !build/libs/*-sources.jar
+          retention-days: 30
+
+      # 8. Print which JARs were produced
+      - name: List built JARs
+        run: ls -lh build/libs/ || echo "build/libs not found"
