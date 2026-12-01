@@ -13,7 +13,7 @@ public class ChatNotifications extends Module {
     @EventHandler public void onChat(ChatReceiveEvent event) {
         String msg = event.getMessage().getString();
         if (nameAlert.getValue() && mc.player != null && msg.contains(mc.player.getName().getString())) {
-            mc.player.playSound(net.minecraft.sound.SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP.value(), 1f, 1f);
+            mc.player.playSound(net.minecraft.sound.SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1f);
         }
         if (!keyword.getValue().isEmpty() && msg.contains(keyword.getValue())) {
             if (mc.player != null) mc.player.playSound(net.minecraft.sound.SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 1f, 1f);
