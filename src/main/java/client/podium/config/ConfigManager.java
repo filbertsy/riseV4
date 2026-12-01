@@ -96,7 +96,6 @@ public class ConfigManager {
             JsonObject panel = new JsonObject();
             panel.addProperty("x", state.x);
             panel.addProperty("y", state.y);
-            panel.addProperty("collapsed", state.collapsed);
             panels.add(category.name(), panel);
         });
         root.add("panels", panels);
@@ -224,9 +223,6 @@ public class ConfigManager {
                     }
                     if (panel.has("y") && panel.get("y").isJsonPrimitive()) {
                         state.y = panel.get("y").getAsInt();
-                    }
-                    if (panel.has("collapsed") && panel.get("collapsed").isJsonPrimitive()) {
-                        state.collapsed = panel.get("collapsed").getAsBoolean();
                     }
                 });
             }
